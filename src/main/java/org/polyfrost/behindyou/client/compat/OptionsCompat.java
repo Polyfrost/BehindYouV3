@@ -3,7 +3,7 @@ package org.polyfrost.behindyou.client.compat;
 //? if = 1.8.9 {
 /*import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Options;
+import net.minecraft.client.options.GameOptions;
 
 public interface OptionsCompat {
     default Supplier<Integer> fov() {
@@ -31,8 +31,8 @@ public interface OptionsCompat {
         minecraft.worldRenderer.onViewChanged();
     }
 
-    private Options self() {
-        return (Options) (Object) this;
+    private GameOptions self() {
+        return (GameOptions) (Object) this;
     }
 }
 *///?}

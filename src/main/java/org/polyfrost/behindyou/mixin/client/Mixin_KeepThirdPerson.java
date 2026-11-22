@@ -9,10 +9,10 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 //?} else {
 /*import net.minecraft.client.gui.GameGui;
+import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.render.entity.FishingBobberRenderer;
 import net.minecraft.client.render.world.WorldRenderer;
-import net.minecraft.client.renderer.GameRenderer;
 *///?}
 import org.polyfrost.behindyou.client.BehindYouClient;
 import org.polyfrost.behindyou.client.BehindYouConfig;
@@ -54,7 +54,7 @@ public class Mixin_KeepThirdPerson {
 public class Mixin_KeepThirdPerson {
     @ModifyExpressionValue(
             method = {"transformCamera", "renderItemInHand", "render", "renderEntities", "getLookVector", "prepare"},
-            at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;perspective:I")
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/options/GameOptions;perspective:I")
     )
     private int keepThirdPerson(int perspective) {
         if (perspective != CameraType.FIRST_PERSON.getId()
