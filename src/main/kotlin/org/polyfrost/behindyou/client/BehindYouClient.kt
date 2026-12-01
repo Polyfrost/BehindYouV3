@@ -176,12 +176,8 @@ object BehindYouClient {
     }
 
     private fun startOrbit() {
-        var offset = orbitAnimation.update() + HALF_TURN
-        if (offset > HALF_TURN) offset -= 2 * HALF_TURN
-
-        orbitAnimation.from = offset
-        orbitAnimation.to = 0f
-        orbitAnimation.reset()
+        val shift = if (orbitAnimation.update() > 0f) -HALF_TURN else HALF_TURN
+        orbitAnimation.retarget(0f, shift)
     }
 
     private fun shouldAnimate(from: CameraType, to: CameraType): Boolean {
@@ -210,21 +206,19 @@ object BehindYouClient {
     private fun setTargetLevel(z: Float, fov: Float, animate: Boolean) {
         setupAnimations()
 
-        zAnimation.to = z
         if (animate) {
-            zAnimation.from = zAnimation.value
-            zAnimation.reset()
+            zAnimation.retarget(z)
         } else {
+            zAnimation.to = z
             zAnimation.finishNow()
         }
 
         if (!BehindYouConfig.Fov.enabled) return
 
-        fovAnimation.to = fov
         if (animate) {
-            fovAnimation.from = fovAnimation.value
-            fovAnimation.reset()
+            fovAnimation.retarget(fov)
         } else {
+            fovAnimation.to = fov
             fovAnimation.finishNow()
         }
     }
