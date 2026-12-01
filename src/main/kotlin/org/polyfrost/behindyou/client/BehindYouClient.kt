@@ -6,7 +6,6 @@ import org.polyfrost.oneconfig.api.event.v1.eventHandler
 import org.polyfrost.oneconfig.api.event.v1.events.FramebufferRenderEvent
 import org.polyfrost.oneconfig.api.event.v1.events.WorldEvent
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 
@@ -15,8 +14,6 @@ object BehindYouClient {
     private const val ARRIVAL_EPSILON = 0.8f
 
     private const val VANILLA_DISTANCE = 4f
-
-    private const val HALF_TURN = 180f
 
     private val minecraft: Minecraft
         get() = Minecraft.getInstance()
@@ -29,20 +26,19 @@ object BehindYouClient {
 
     private lateinit var zAnimation: Animation
     private lateinit var fovAnimation: Animation
-
-    private lateinit var orbitAnimation: Animation
     private var managedPerspective: CameraType? = null
 
     private var viewRefreshPending = false
 
-    private var firstPersonPending = false
+    @get:JvmStatic var isFirstPersonPending = false
+        private set
 
     private var lastLevel = 0f
 
     @JvmStatic val activePerspective: CameraType
         get() {
-            if (firstPersonPending && minecraft.options.cameraType != previousPerspective) firstPersonPending = false
-            return if (firstPersonPending) CameraType.FIRST_PERSON else minecraft.options.cameraType
+            if (isFirstPersonPending && minecraft.options.cameraType != previousPerspective) isFirstPersonPending = false
+            return if (isFirstPersonPending) CameraType.FIRST_PERSON else minecraft.options.cameraType
         }
 
     @JvmStatic val isManagingPerspective: Boolean
@@ -54,7 +50,7 @@ object BehindYouClient {
             }
 
             if (managed == CameraType.FIRST_PERSON &&
-                !firstPersonPending &&
+                !isFirstPersonPending &&
                 isFinished &&
                 zAnimation.isFinished &&
                 (!BehindYouConfig.Fov.enabled || fovAnimation.isFinished)
@@ -69,7 +65,7 @@ object BehindYouClient {
     @JvmStatic val isFinished: Boolean
         get() {
             setupAnimations()
-            val finished = zAnimation.isFinished || abs(zAnimation.value - zAnimation.to) <= ARRIVAL_EPSILON
+            val finished = zAnimation.isFinished || abs(zAnimation.update() - zAnimation.to) <= ARRIVAL_EPSILON
             if (finished && viewRefreshPending) {
                 refreshView(BehindYouConfig.Fov.enabled && !fovAnimation.isFinished && fovAnimation.value != fovAnimation.to)
             }
@@ -96,25 +92,26 @@ object BehindYouClient {
     }
 
     private fun applyPendingFirstPerson() {
-        if (activePerspective != CameraType.FIRST_PERSON || !firstPersonPending) return
+        if (activePerspective != CameraType.FIRST_PERSON || !isFirstPersonPending) return
         if (BehindYouConfig.isEnabled && !isFinished) return
 
-        firstPersonPending = false
+        isFirstPersonPending = false
         minecraft.options.setCameraType(CameraType.FIRST_PERSON)
     }
 
-    fun stopManagingPerspective() {
+    @JvmStatic
+    fun stopManagingPerspective(pendingTarget: CameraType = CameraType.FIRST_PERSON) {
         managedPerspective = null
-        if (firstPersonPending) {
-            firstPersonPending = false
-            minecraft.options.setCameraType(CameraType.FIRST_PERSON)
+        if (isFirstPersonPending) {
+            isFirstPersonPending = false
+            minecraft.options.setCameraType(pendingTarget)
         }
         if (viewRefreshPending) refreshView()
     }
 
     @JvmStatic
     fun cyclePerspective(next: CameraType): CameraType =
-        if (firstPersonPending) CameraType.THIRD_PERSON_BACK else next
+        if (isFirstPersonPending) CameraType.THIRD_PERSON_BACK else next
 
     @JvmStatic
     fun getLevel(zIn: Double): Double {
@@ -128,28 +125,12 @@ object BehindYouClient {
     @JvmStatic
     fun getFirstPersonLevel(zIn: Float): Float {
         if (!BehindYouConfig.isEnabled || !isManagingPerspective) return zIn
-        if (firstPersonPending || minecraft.options.cameraType != CameraType.FIRST_PERSON) return zIn
+        if (isFirstPersonPending || minecraft.options.cameraType != CameraType.FIRST_PERSON) return zIn
+        if (previousPerspective != CameraType.THIRD_PERSON_BACK) return zIn
 
         setupAnimations()
         return max(zIn, min(zAnimation.update(), lastLevel))
     }
-
-    @JvmStatic
-    val orbitOffset: Float
-        get() {
-            if (!isManagingPerspective) return 0f
-
-            setupAnimations()
-            return orbitAnimation.update()
-        }
-
-    @JvmStatic
-    fun getOrbitPitch(pitch: Float, offset: Float): Float =
-        pitch * cos(Math.toRadians(offset.toDouble())).toFloat()
-
-    @JvmStatic
-    val isMirroredView: Boolean
-        get() = minecraft.options.cameraType == CameraType.THIRD_PERSON_FRONT
 
     @JvmStatic
     fun getFov(fovIn: Float): Float {
@@ -177,23 +158,17 @@ object BehindYouClient {
         val (z, targetFov) = thirdPersonTargets(perspective) ?: (0f to fov)
         val animate = shouldAnimate(currentPerspective, perspective)
 
-        val visiblePerspective = if (firstPersonPending) minecraft.options.cameraType else currentPerspective
-        setTargetLevel(z, targetFov, animate)
-        when {
-            !animate || visiblePerspective == CameraType.FIRST_PERSON -> orbitAnimation.finishNow()
-            perspective != CameraType.FIRST_PERSON && perspective != visiblePerspective -> startOrbit()
+        if (animate && currentPerspective != CameraType.FIRST_PERSON && perspective != CameraType.FIRST_PERSON) {
+            zAnimation.to = 0.3f
+            zAnimation.finishNow()
         }
+        setTargetLevel(z, targetFov, animate)
 
         viewRefreshPending = animate && perspective == CameraType.FIRST_PERSON
         previousPerspective = minecraft.options.cameraType
         managedPerspective = perspective
-        firstPersonPending = animate && perspective == CameraType.FIRST_PERSON
-        if (!firstPersonPending) minecraft.options.setCameraType(perspective)
-    }
-
-    private fun startOrbit() {
-        val shift = if (orbitAnimation.update() > 0f) -HALF_TURN else HALF_TURN
-        orbitAnimation.retarget(0f, shift)
+        isFirstPersonPending = animate && perspective == CameraType.FIRST_PERSON
+        if (!isFirstPersonPending) minecraft.options.setCameraType(perspective)
     }
 
     private fun shouldAnimate(from: CameraType, to: CameraType): Boolean {
@@ -216,7 +191,6 @@ object BehindYouClient {
         zAnimation.finishNow()
         fovAnimation.to = fov
         fovAnimation.finishNow()
-        orbitAnimation.finishNow()
     }
 
     private fun setTargetLevel(z: Float, fov: Float, animate: Boolean) {
@@ -240,7 +214,7 @@ object BehindYouClient {
     }
 
     private fun setupAnimations() {
-        if (::zAnimation.isInitialized && ::fovAnimation.isInitialized && ::orbitAnimation.isInitialized) return
+        if (::zAnimation.isInitialized && ::fovAnimation.isInitialized) return
 
         val targets = thirdPersonTargets(minecraft.options.cameraType)
 
@@ -254,11 +228,6 @@ object BehindYouClient {
             val targetFov = targets?.second ?: fov
             fovAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, targetFov, targetFov)
             fovAnimation.finishNow()
-        }
-
-        if (!::orbitAnimation.isInitialized) {
-            orbitAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, 0f, 0f)
-            orbitAnimation.finishNow()
         }
     }
 
@@ -288,13 +257,11 @@ object BehindYouClient {
 
     fun modifyAnimations(duration: Long) {
         // animations that do not exist yet read the new duration from config in setupAnimations
-        if (!::zAnimation.isInitialized || !::fovAnimation.isInitialized || !::orbitAnimation.isInitialized) return
+        if (!::zAnimation.isInitialized || !::fovAnimation.isInitialized) return
 
         zAnimation = createAnimation(duration, zAnimation.value, zAnimation.to)
         zAnimation.finishNow()
         fovAnimation = createAnimation(duration, fovAnimation.value, fovAnimation.to)
         fovAnimation.finishNow()
-        orbitAnimation = createAnimation(duration, orbitAnimation.value, orbitAnimation.to)
-        orbitAnimation.finishNow()
     }
 }

@@ -24,9 +24,9 @@ class Animation(
         return value
     }
 
-    fun retarget(to: Float, shift: Float = 0f) {
+    fun retarget(to: Float) {
         val velocity = if (isFinished) 0f else currentVelocity()
-        val start = update() + shift
+        val start = update()
 
         from = start
         this.to = to
