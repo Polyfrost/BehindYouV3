@@ -3,6 +3,7 @@ package org.polyfrost.behindyou.client
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
 import org.polyfrost.oneconfig.api.event.v1.eventHandler
+import org.polyfrost.oneconfig.api.event.v1.events.FramebufferRenderEvent
 import org.polyfrost.oneconfig.api.event.v1.events.WorldEvent
 import kotlin.math.abs
 import kotlin.math.cos
@@ -32,15 +33,24 @@ object BehindYouClient {
 
     private var viewRefreshPending = false
 
+    private var firstPersonPending = false
+
+    @JvmStatic val activePerspective: CameraType
+        get() {
+            if (firstPersonPending && minecraft.options.cameraType != previousPerspective) firstPersonPending = false
+            return if (firstPersonPending) CameraType.FIRST_PERSON else minecraft.options.cameraType
+        }
+
     @JvmStatic val isManagingPerspective: Boolean
         get() {
             val managed = managedPerspective ?: return false
-            if (minecraft.options.cameraType != managed) {
+            if (activePerspective != managed) {
                 managedPerspective = null
                 return false
             }
 
             if (managed == CameraType.FIRST_PERSON &&
+                !firstPersonPending &&
                 isFinished &&
                 (!BehindYouConfig.Fov.enabled || fovAnimation.isFinished)
             ) {
@@ -74,12 +84,32 @@ object BehindYouClient {
         eventHandler<WorldEvent.Load> {
             ConfigMigrator.notifyPending()
         }
+
+        eventHandler<FramebufferRenderEvent.End> {
+            applyPendingFirstPerson()
+        }
+    }
+
+    private fun applyPendingFirstPerson() {
+        if (activePerspective != CameraType.FIRST_PERSON || !firstPersonPending) return
+        if (BehindYouConfig.isEnabled && !isFinished) return
+
+        firstPersonPending = false
+        minecraft.options.setCameraType(CameraType.FIRST_PERSON)
     }
 
     fun stopManagingPerspective() {
         managedPerspective = null
+        if (firstPersonPending) {
+            firstPersonPending = false
+            minecraft.options.setCameraType(CameraType.FIRST_PERSON)
+        }
         if (viewRefreshPending) refreshView()
     }
+
+    @JvmStatic
+    fun cyclePerspective(next: CameraType): CameraType =
+        if (firstPersonPending) CameraType.THIRD_PERSON_BACK else next
 
     @JvmStatic
     fun getLevel(zIn: Double): Double {
@@ -104,18 +134,14 @@ object BehindYouClient {
 
     @JvmStatic
     val isMirroredView: Boolean
-        get() = when (minecraft.options.cameraType) {
-            CameraType.THIRD_PERSON_FRONT -> true
-            CameraType.FIRST_PERSON -> previousPerspective == CameraType.THIRD_PERSON_FRONT
-            else -> false
-        }
+        get() = minecraft.options.cameraType == CameraType.THIRD_PERSON_FRONT
 
     @JvmStatic
     fun getFov(fovIn: Float): Float {
         if (!BehindYouConfig.isEnabled || !BehindYouConfig.Fov.enabled || !isManagingPerspective) return fovIn
 
         setupAnimations()
-        if (minecraft.options.cameraType == CameraType.FIRST_PERSON &&
+        if (activePerspective == CameraType.FIRST_PERSON &&
             fovAnimation.isFinished &&
             fovAnimation.to != fovIn
         ) {
@@ -129,7 +155,7 @@ object BehindYouClient {
 
     @JvmStatic
     fun updatePerspective(perspective: CameraType) {
-        val currentPerspective = minecraft.options.cameraType
+        val currentPerspective = activePerspective
         if (currentPerspective == perspective) return
         if (!isManagingPerspective) resetAnimationsToVanilla(currentPerspective)
 
@@ -143,9 +169,10 @@ object BehindYouClient {
         }
 
         viewRefreshPending = animate && perspective == CameraType.FIRST_PERSON
-        previousPerspective = currentPerspective
+        previousPerspective = minecraft.options.cameraType
         managedPerspective = perspective
-        minecraft.options.setCameraType(perspective)
+        firstPersonPending = animate && perspective == CameraType.FIRST_PERSON
+        if (!firstPersonPending) minecraft.options.setCameraType(perspective)
     }
 
     private fun startOrbit() {
@@ -235,11 +262,11 @@ object BehindYouClient {
         Animation(duration, from, to)
 
     fun syncActivePerspective(
-        perspective: CameraType = minecraft.options.cameraType,
+        perspective: CameraType = activePerspective,
         distance: Float? = null,
         targetFov: Float? = null,
     ) {
-        if (!isManagingPerspective || minecraft.options.cameraType != perspective) return
+        if (!isManagingPerspective || activePerspective != perspective) return
         val targets = thirdPersonTargets(perspective) ?: return
 
         setupAnimations()

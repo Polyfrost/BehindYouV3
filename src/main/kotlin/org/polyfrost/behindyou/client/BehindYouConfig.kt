@@ -1,7 +1,6 @@
 package org.polyfrost.behindyou.client
 
 import net.minecraft.client.CameraType
-import net.minecraft.client.Minecraft
 import org.polyfrost.behindyou.BehindYouConstants
 import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.annotations.Accordion
@@ -20,9 +19,6 @@ object BehindYouConfig : Config(
     BehindYouConstants.DISPLAY_NAME,
     Category.QOL
 ) {
-    private val minecraft: Minecraft
-        get() = Minecraft.getInstance()
-
     /** schema this config was written against and is maintained by [ConfigMigrator] */
     @Include
     var SCHEMA_VERSION = ConfigMigrator.CURRENT_SCHEMA_VERSION
@@ -42,7 +38,7 @@ object BehindYouConfig : Config(
 
             val perspective = when {
                 backKeybindHandleMode == KeybindHandleMode.Hold && !isDown -> CameraType.FIRST_PERSON
-                minecraft.options.cameraType == CameraType.THIRD_PERSON_BACK -> CameraType.FIRST_PERSON
+                BehindYouClient.activePerspective == CameraType.THIRD_PERSON_BACK -> CameraType.FIRST_PERSON
                 else -> CameraType.THIRD_PERSON_BACK
             }
             BehindYouClient.updatePerspective(perspective)
@@ -58,7 +54,7 @@ object BehindYouConfig : Config(
 
             val perspective = when {
                 frontKeybindHandleMode == KeybindHandleMode.Hold && !isDown -> CameraType.FIRST_PERSON
-                minecraft.options.cameraType == CameraType.THIRD_PERSON_FRONT -> CameraType.FIRST_PERSON
+                BehindYouClient.activePerspective == CameraType.THIRD_PERSON_FRONT -> CameraType.FIRST_PERSON
                 else -> CameraType.THIRD_PERSON_FRONT
             }
             BehindYouClient.updatePerspective(perspective)
