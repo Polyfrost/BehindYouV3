@@ -5,12 +5,15 @@ import net.minecraft.client.Minecraft
 import org.polyfrost.oneconfig.api.event.v1.eventHandler
 import org.polyfrost.oneconfig.api.event.v1.events.WorldEvent
 import kotlin.math.abs
+import kotlin.math.cos
 
 object BehindYouClient {
     // blocks from target at which the eased out z animation counts as arrived for first person switching
     private const val ARRIVAL_EPSILON = 0.5f
 
     private const val VANILLA_DISTANCE = 4f
+
+    private const val HALF_TURN = 180f
 
     private val minecraft: Minecraft
         get() = Minecraft.getInstance()
@@ -23,6 +26,8 @@ object BehindYouClient {
 
     private lateinit var zAnimation: Animation
     private lateinit var fovAnimation: Animation
+
+    private lateinit var orbitAnimation: Animation
     private var managedPerspective: CameraType? = null
 
     private var viewRefreshPending = false
@@ -85,6 +90,27 @@ object BehindYouClient {
     }
 
     @JvmStatic
+    val orbitOffset: Float
+        get() {
+            if (!isManagingPerspective) return 0f
+
+            setupAnimations()
+            return orbitAnimation.update()
+        }
+
+    @JvmStatic
+    fun getOrbitPitch(pitch: Float, offset: Float): Float =
+        pitch * cos(Math.toRadians(offset.toDouble())).toFloat()
+
+    @JvmStatic
+    val isMirroredView: Boolean
+        get() = when (minecraft.options.cameraType) {
+            CameraType.THIRD_PERSON_FRONT -> true
+            CameraType.FIRST_PERSON -> previousPerspective == CameraType.THIRD_PERSON_FRONT
+            else -> false
+        }
+
+    @JvmStatic
     fun getFov(fovIn: Float): Float {
         if (!BehindYouConfig.isEnabled || !BehindYouConfig.Fov.enabled || !isManagingPerspective) return fovIn
 
@@ -111,15 +137,24 @@ object BehindYouClient {
         val animate = shouldAnimate(currentPerspective, perspective)
 
         setTargetLevel(z, targetFov, animate)
-        if (animate && currentPerspective != CameraType.FIRST_PERSON && perspective != CameraType.FIRST_PERSON) {
-            zAnimation.from = 0.3f
-            zAnimation.reset()
+        when {
+            !animate || currentPerspective == CameraType.FIRST_PERSON -> orbitAnimation.finishNow()
+            perspective != CameraType.FIRST_PERSON -> startOrbit()
         }
 
         viewRefreshPending = animate && perspective == CameraType.FIRST_PERSON
         previousPerspective = currentPerspective
         managedPerspective = perspective
         minecraft.options.setCameraType(perspective)
+    }
+
+    private fun startOrbit() {
+        var offset = orbitAnimation.update() + HALF_TURN
+        if (offset > HALF_TURN) offset -= 2 * HALF_TURN
+
+        orbitAnimation.from = offset
+        orbitAnimation.to = 0f
+        orbitAnimation.reset()
     }
 
     private fun shouldAnimate(from: CameraType, to: CameraType): Boolean {
@@ -142,6 +177,7 @@ object BehindYouClient {
         zAnimation.finishNow()
         fovAnimation.to = fov
         fovAnimation.finishNow()
+        orbitAnimation.finishNow()
     }
 
     private fun setTargetLevel(z: Float, fov: Float, animate: Boolean) {
@@ -167,7 +203,7 @@ object BehindYouClient {
     }
 
     private fun setupAnimations() {
-        if (::zAnimation.isInitialized && ::fovAnimation.isInitialized) return
+        if (::zAnimation.isInitialized && ::fovAnimation.isInitialized && ::orbitAnimation.isInitialized) return
 
         val targets = thirdPersonTargets(minecraft.options.cameraType)
 
@@ -181,6 +217,11 @@ object BehindYouClient {
             val targetFov = targets?.second ?: fov
             fovAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, targetFov, targetFov)
             fovAnimation.finishNow()
+        }
+
+        if (!::orbitAnimation.isInitialized) {
+            orbitAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, 0f, 0f)
+            orbitAnimation.finishNow()
         }
     }
 
@@ -210,11 +251,13 @@ object BehindYouClient {
 
     fun modifyAnimations(duration: Long) {
         // animations that do not exist yet read the new duration from config in setupAnimations
-        if (!::zAnimation.isInitialized || !::fovAnimation.isInitialized) return
+        if (!::zAnimation.isInitialized || !::fovAnimation.isInitialized || !::orbitAnimation.isInitialized) return
 
         zAnimation = createAnimation(duration, zAnimation.value, zAnimation.to)
         zAnimation.finishNow()
         fovAnimation = createAnimation(duration, fovAnimation.value, fovAnimation.to)
         fovAnimation.finishNow()
+        orbitAnimation = createAnimation(duration, orbitAnimation.value, orbitAnimation.to)
+        orbitAnimation.finishNow()
     }
 }
