@@ -7,10 +7,12 @@ import org.polyfrost.oneconfig.api.event.v1.events.FramebufferRenderEvent
 import org.polyfrost.oneconfig.api.event.v1.events.WorldEvent
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 
 object BehindYouClient {
     // blocks from target at which the eased out z animation counts as arrived for first person switching
-    private const val ARRIVAL_EPSILON = 0.5f
+    private const val ARRIVAL_EPSILON = 0.8f
 
     private const val VANILLA_DISTANCE = 4f
 
@@ -35,6 +37,8 @@ object BehindYouClient {
 
     private var firstPersonPending = false
 
+    private var lastLevel = 0f
+
     @JvmStatic val activePerspective: CameraType
         get() {
             if (firstPersonPending && minecraft.options.cameraType != previousPerspective) firstPersonPending = false
@@ -52,6 +56,7 @@ object BehindYouClient {
             if (managed == CameraType.FIRST_PERSON &&
                 !firstPersonPending &&
                 isFinished &&
+                zAnimation.isFinished &&
                 (!BehindYouConfig.Fov.enabled || fovAnimation.isFinished)
             ) {
                 managedPerspective = null
@@ -116,7 +121,17 @@ object BehindYouClient {
         if (!isManagingPerspective) return zIn
 
         setupAnimations()
-        return zAnimation.update().toDouble().coerceAtMost(zIn)
+        lastLevel = zAnimation.update().coerceAtMost(zIn.toFloat())
+        return lastLevel.toDouble()
+    }
+
+    @JvmStatic
+    fun getFirstPersonLevel(zIn: Float): Float {
+        if (!BehindYouConfig.isEnabled || !isManagingPerspective) return zIn
+        if (firstPersonPending || minecraft.options.cameraType != CameraType.FIRST_PERSON) return zIn
+
+        setupAnimations()
+        return max(zIn, min(zAnimation.update(), lastLevel))
     }
 
     @JvmStatic
@@ -159,7 +174,7 @@ object BehindYouClient {
         if (currentPerspective == perspective) return
         if (!isManagingPerspective) resetAnimationsToVanilla(currentPerspective)
 
-        val (z, targetFov) = thirdPersonTargets(perspective) ?: (0.3f to fov)
+        val (z, targetFov) = thirdPersonTargets(perspective) ?: (0f to fov)
         val animate = shouldAnimate(currentPerspective, perspective)
 
         setTargetLevel(z, targetFov, animate)

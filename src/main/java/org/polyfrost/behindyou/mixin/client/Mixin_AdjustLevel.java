@@ -19,10 +19,11 @@ import org.polyfrost.behindyou.client.BehindYouConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-//? if = 1.8.9 {
-/*import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//? if = 1.8.9 {
+/*import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 *///?}
 
 //? if > 1.8.9 {
@@ -35,7 +36,13 @@ public abstract class Mixin_AdjustLevel {
     private float yRot;
 
     @Shadow
+    private boolean detached;
+
+    @Shadow
     protected abstract void setRotation(float yRot, float xRot);
+
+    @Shadow
+    protected abstract void move(float forwards, float up, float right);
 
     //? if >=26.1 {
     @WrapOperation(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
@@ -52,6 +59,19 @@ public abstract class Mixin_AdjustLevel {
         }
 
         return (float) BehindYouClient.getLevel(original.call(instance, zoom));
+    }
+
+    //? if >=26.1 {
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
+    //?} else
+    //@Inject(method = "setup", at = @At("TAIL"))
+    private void glideIntoFirstPerson(CallbackInfo ci) {
+        if (detached) return;
+
+        float level = BehindYouClient.getFirstPersonLevel(0.0F);
+        if (level > 0.0F) {
+            move(-level, 0.0F, 0.0F);
+        }
     }
 }
 //?} else {
@@ -86,6 +106,11 @@ public class Mixin_AdjustLevel {
             -MathHelper.cos((float) radYaw) * MathHelper.cos((float) radPitch) * distance
         );
         return original.call(world, from, orbitTo);
+    }
+
+    @ModifyArg(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;translatef(FFF)V", ordinal = 3), index = 2)
+    private float glideIntoFirstPerson(float z) {
+        return -BehindYouClient.getFirstPersonLevel(-z);
     }
 
     @Inject(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;translatef(FFF)V", ordinal = 4))
