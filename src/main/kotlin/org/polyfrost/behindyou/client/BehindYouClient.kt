@@ -177,10 +177,11 @@ object BehindYouClient {
         val (z, targetFov) = thirdPersonTargets(perspective) ?: (0f to fov)
         val animate = shouldAnimate(currentPerspective, perspective)
 
+        val visiblePerspective = if (firstPersonPending) minecraft.options.cameraType else currentPerspective
         setTargetLevel(z, targetFov, animate)
         when {
-            !animate || currentPerspective == CameraType.FIRST_PERSON -> orbitAnimation.finishNow()
-            perspective != CameraType.FIRST_PERSON -> startOrbit()
+            !animate || visiblePerspective == CameraType.FIRST_PERSON -> orbitAnimation.finishNow()
+            perspective != CameraType.FIRST_PERSON && perspective != visiblePerspective -> startOrbit()
         }
 
         viewRefreshPending = animate && perspective == CameraType.FIRST_PERSON
