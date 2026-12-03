@@ -28,7 +28,9 @@ public class Mixin_CapturePOVSet {
     ) {
         if (BehindYouConfig.INSTANCE.isEnabled() && BehindYouConfig.Keybinds.INSTANCE.getEnableF5()) {
             //~ if = 1.8.9 '(arg)' -> '(CameraType.fromId(arg))'
-            BehindYouClient.updatePerspective(arg);
+            BehindYouClient.updatePerspective(BehindYouClient.cyclePerspective(arg));
+        } else if (BehindYouClient.isFirstPersonPending()) {
+            BehindYouClient.stopManagingPerspective(CameraType.THIRD_PERSON_BACK);
         } else {
             original.call(instance, arg);
         }

@@ -3,12 +3,15 @@ package org.polyfrost.behindyou.client
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
 import org.polyfrost.oneconfig.api.event.v1.eventHandler
+import org.polyfrost.oneconfig.api.event.v1.events.FramebufferRenderEvent
 import org.polyfrost.oneconfig.api.event.v1.events.WorldEvent
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 object BehindYouClient {
     // blocks from target at which the eased out z animation counts as arrived for first person switching
-    private const val ARRIVAL_EPSILON = 0.5f
+    private const val ARRIVAL_EPSILON = 0.8f
 
     private const val VANILLA_DISTANCE = 4f
 
@@ -27,16 +30,29 @@ object BehindYouClient {
 
     private var viewRefreshPending = false
 
+    @get:JvmStatic var isFirstPersonPending = false
+        private set
+
+    private var lastLevel = 0f
+
+    @JvmStatic val activePerspective: CameraType
+        get() {
+            if (isFirstPersonPending && minecraft.options.cameraType != previousPerspective) isFirstPersonPending = false
+            return if (isFirstPersonPending) CameraType.FIRST_PERSON else minecraft.options.cameraType
+        }
+
     @JvmStatic val isManagingPerspective: Boolean
         get() {
             val managed = managedPerspective ?: return false
-            if (minecraft.options.cameraType != managed) {
+            if (activePerspective != managed) {
                 managedPerspective = null
                 return false
             }
 
             if (managed == CameraType.FIRST_PERSON &&
+                !isFirstPersonPending &&
                 isFinished &&
+                zAnimation.isFinished &&
                 (!BehindYouConfig.Fov.enabled || fovAnimation.isFinished)
             ) {
                 managedPerspective = null
@@ -49,7 +65,7 @@ object BehindYouClient {
     @JvmStatic val isFinished: Boolean
         get() {
             setupAnimations()
-            val finished = zAnimation.isFinished || abs(zAnimation.value - zAnimation.to) <= ARRIVAL_EPSILON
+            val finished = zAnimation.isFinished || abs(zAnimation.update() - zAnimation.to) <= ARRIVAL_EPSILON
             if (finished && viewRefreshPending) {
                 refreshView(BehindYouConfig.Fov.enabled && !fovAnimation.isFinished && fovAnimation.value != fovAnimation.to)
             }
@@ -69,19 +85,51 @@ object BehindYouClient {
         eventHandler<WorldEvent.Load> {
             ConfigMigrator.notifyPending()
         }
+
+        eventHandler<FramebufferRenderEvent.End> {
+            applyPendingFirstPerson()
+        }
     }
 
-    fun stopManagingPerspective() {
+    private fun applyPendingFirstPerson() {
+        if (activePerspective != CameraType.FIRST_PERSON || !isFirstPersonPending) return
+        if (BehindYouConfig.isEnabled && !isFinished) return
+
+        isFirstPersonPending = false
+        minecraft.options.setCameraType(CameraType.FIRST_PERSON)
+    }
+
+    @JvmStatic
+    fun stopManagingPerspective(pendingTarget: CameraType = CameraType.FIRST_PERSON) {
         managedPerspective = null
+        if (isFirstPersonPending) {
+            isFirstPersonPending = false
+            minecraft.options.setCameraType(pendingTarget)
+        }
         if (viewRefreshPending) refreshView()
     }
+
+    @JvmStatic
+    fun cyclePerspective(next: CameraType): CameraType =
+        if (isFirstPersonPending) CameraType.THIRD_PERSON_BACK else next
 
     @JvmStatic
     fun getLevel(zIn: Double): Double {
         if (!isManagingPerspective) return zIn
 
         setupAnimations()
-        return zAnimation.update().toDouble().coerceAtMost(zIn)
+        lastLevel = zAnimation.update().coerceAtMost(zIn.toFloat())
+        return lastLevel.toDouble()
+    }
+
+    @JvmStatic
+    fun getFirstPersonLevel(zIn: Float): Float {
+        if (!BehindYouConfig.isEnabled || !isManagingPerspective) return zIn
+        if (isFirstPersonPending || minecraft.options.cameraType != CameraType.FIRST_PERSON) return zIn
+        if (previousPerspective != CameraType.THIRD_PERSON_BACK) return zIn
+
+        setupAnimations()
+        return max(zIn, min(zAnimation.update(), lastLevel))
     }
 
     @JvmStatic
@@ -89,7 +137,7 @@ object BehindYouClient {
         if (!BehindYouConfig.isEnabled || !BehindYouConfig.Fov.enabled || !isManagingPerspective) return fovIn
 
         setupAnimations()
-        if (minecraft.options.cameraType == CameraType.FIRST_PERSON &&
+        if (activePerspective == CameraType.FIRST_PERSON &&
             fovAnimation.isFinished &&
             fovAnimation.to != fovIn
         ) {
@@ -103,23 +151,24 @@ object BehindYouClient {
 
     @JvmStatic
     fun updatePerspective(perspective: CameraType) {
-        val currentPerspective = minecraft.options.cameraType
+        val currentPerspective = activePerspective
         if (currentPerspective == perspective) return
         if (!isManagingPerspective) resetAnimationsToVanilla(currentPerspective)
 
-        val (z, targetFov) = thirdPersonTargets(perspective) ?: (0.3f to fov)
+        val (z, targetFov) = thirdPersonTargets(perspective) ?: (0f to fov)
         val animate = shouldAnimate(currentPerspective, perspective)
 
-        setTargetLevel(z, targetFov, animate)
         if (animate && currentPerspective != CameraType.FIRST_PERSON && perspective != CameraType.FIRST_PERSON) {
-            zAnimation.from = 0.3f
-            zAnimation.reset()
+            zAnimation.to = 0.3f
+            zAnimation.finishNow()
         }
+        setTargetLevel(z, targetFov, animate)
 
         viewRefreshPending = animate && perspective == CameraType.FIRST_PERSON
-        previousPerspective = currentPerspective
+        previousPerspective = minecraft.options.cameraType
         managedPerspective = perspective
-        minecraft.options.setCameraType(perspective)
+        isFirstPersonPending = animate && perspective == CameraType.FIRST_PERSON
+        if (!isFirstPersonPending) minecraft.options.setCameraType(perspective)
     }
 
     private fun shouldAnimate(from: CameraType, to: CameraType): Boolean {
@@ -147,21 +196,19 @@ object BehindYouClient {
     private fun setTargetLevel(z: Float, fov: Float, animate: Boolean) {
         setupAnimations()
 
-        zAnimation.to = z
         if (animate) {
-            zAnimation.from = zAnimation.value
-            zAnimation.reset()
+            zAnimation.retarget(z)
         } else {
+            zAnimation.to = z
             zAnimation.finishNow()
         }
 
         if (!BehindYouConfig.Fov.enabled) return
 
-        fovAnimation.to = fov
         if (animate) {
-            fovAnimation.from = fovAnimation.value
-            fovAnimation.reset()
+            fovAnimation.retarget(fov)
         } else {
+            fovAnimation.to = fov
             fovAnimation.finishNow()
         }
     }
@@ -194,11 +241,11 @@ object BehindYouClient {
         Animation(duration, from, to)
 
     fun syncActivePerspective(
-        perspective: CameraType = minecraft.options.cameraType,
+        perspective: CameraType = activePerspective,
         distance: Float? = null,
         targetFov: Float? = null,
     ) {
-        if (!isManagingPerspective || minecraft.options.cameraType != perspective) return
+        if (!isManagingPerspective || activePerspective != perspective) return
         val targets = thirdPersonTargets(perspective) ?: return
 
         setupAnimations()

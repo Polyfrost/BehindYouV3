@@ -10,13 +10,26 @@ import net.minecraft.client.Camera;
 import org.polyfrost.behindyou.client.BehindYouClient;
 import org.polyfrost.behindyou.client.BehindYouConfig;
 import org.spongepowered.asm.mixin.Mixin;
+//? if > 1.8.9
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-//? if = 1.8.9
-//import org.spongepowered.asm.mixin.injection.ModifyVariable;
+//? if > 1.8.9 {
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//?} else {
+/*import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+*///?}
 
 //? if > 1.8.9 {
 @Mixin(Camera.class)
-public class Mixin_AdjustLevel {
+public abstract class Mixin_AdjustLevel {
+    @Shadow
+    private boolean detached;
+
+    @Shadow
+    protected abstract void move(float forwards, float up, float right);
+
     //? if >=26.1 {
     @WrapOperation(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
     //?} else
@@ -30,6 +43,19 @@ public class Mixin_AdjustLevel {
             return maxZoom;
         }
     }
+
+    //? if >=26.1 {
+    @Inject(method = "alignWithEntity", at = @At("TAIL"))
+    //?} else
+    //@Inject(method = "setup", at = @At("TAIL"))
+    private void glideIntoFirstPerson(CallbackInfo ci) {
+        if (detached) return;
+
+        float level = BehindYouClient.getFirstPersonLevel(0.0F);
+        if (level > 0.0F) {
+            move(-level, 0.0F, 0.0F);
+        }
+    }
 }
 //?} else {
 /*@Mixin(GameRenderer.class)
@@ -41,6 +67,11 @@ public class Mixin_AdjustLevel {
         } else {
             return maxZoom;
         }
+    }
+
+    @ModifyArg(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;translatef(FFF)V", ordinal = 3), index = 2)
+    private float glideIntoFirstPerson(float z) {
+        return -BehindYouClient.getFirstPersonLevel(-z);
     }
 }
 *///?}
