@@ -1,3 +1,6 @@
+## Unreleased changes
+- Updated to OneConfig 1.11.0
+
 ## 3.5.3
 - Smoothed the snaplook camera animation
 
