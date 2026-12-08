@@ -19,7 +19,7 @@ BehindYou adds a keybind to look behind you and another to look at your own face
 ## Supported versions
 
 - Minecraft 1.8.9 on Ornithe.
-- Minecraft 1.21.1, 1.21.11, 26.1–26.3, and 26.4-rc-2 on Fabric.
+- Minecraft 1.21.1, 1.21.11, 26.1–26.3, and 26.4 on Fabric.
 
 BehindYou needs [OneConfig](https://modrinth.com/mod/oneconfig) and Fabric Language Kotlin.
 
