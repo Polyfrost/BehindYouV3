@@ -27,7 +27,7 @@ object BehindYouConfig : Config(
     @Include
     var NOTIFIED_SCHEMA_VERSION = ConfigMigrator.CURRENT_SCHEMA_VERSION
 
-    @Switch(title = "Enable BehindYou", description = "Master switch to enable/disable the mod")
+    @Switch(title = "Enabled", description = "Turns the mod on or off.")
     var isEnabled = false
 
     @Accordion(title = "Keybinds", subcategory = "Keybind Settings", index = 0)
@@ -45,7 +45,7 @@ object BehindYouConfig : Config(
             true
         }.build()
 
-        @RadioButton(title = "Back View Handle Mode")
+        @RadioButton(title = "Back View Key Mode", description = "Hold: back view only while the key is held. Toggle: press once to switch.")
         var backKeybindHandleMode = KeybindHandleMode.Hold
 
         @Keybind(title = "Front View Keybind")
@@ -61,10 +61,10 @@ object BehindYouConfig : Config(
             true
         }.build()
 
-        @RadioButton(title = "Front View Handle Mode")
+        @RadioButton(title = "Front View Key Mode", description = "Hold: front view only while the key is held. Toggle: press once to switch.")
         var frontKeybindHandleMode = KeybindHandleMode.Hold
 
-        @Switch(title = "Enable for Minecraft Perspective Key")
+        @Switch(title = "Also Use F5 Key", description = "Uses this mod's camera animation, FOV and distance when you press F5.")
         var enableF5 = false
     }
 
@@ -73,7 +73,7 @@ object BehindYouConfig : Config(
         @Include
         var enabled = true
 
-        @Slider(title = "Animation Time (secs)", min = 0.1f, max = 2f, step = 0.1f)
+        @Slider(title = "Animation Time (seconds)", min = 0.1f, max = 2f, step = 0.1f)
         var speed = 0.4f
 
         @Dropdown(title = "Back View Animation", options = ["Never", "When Entering Back View", "When Returning to First Person", "Always"])
@@ -97,10 +97,10 @@ object BehindYouConfig : Config(
 
     @Accordion(title = "Distance Settings", description = "Modify your camera distance", subcategory = "Camera Settings", index = 3)
     object Distance {
-        @Slider(title = "Back View Distance", min = 1f, max = 4f, step = 0.1f)
+        @Slider(title = "Back View Distance (blocks)", min = 1f, max = 4f, step = 0.1f)
         var back = 4f
 
-        @Slider(title = "Front View Distance", min = 1f, max = 4f, step = 0.1f)
+        @Slider(title = "Front View Distance (blocks)", min = 1f, max = 4f, step = 0.1f)
         var front = 4f
     }
 
