@@ -26,17 +26,23 @@ object ConfigMigrator {
 
     // one time message per schema version and versions absent here migrate silently
     private val NOTICES = mapOf(
-        1 to (NotificationType.ERROR to
-            "The mod has been automatically disabled to prevent unwanted behavior. " +
-            "Open the config to re-enable it if you want to use it."),
-        2 to (NotificationType.INFO to
-            "Camera animations now last exactly as long as configured, where they used to finish " +
-            "early depending on your framerate. Your animation time has been reset to the default, " +
-            "so open the config if you want to change it."),
-        3 to (NotificationType.INFO to
-            "Minecraft's perspective key (F5) is no longer changed by the mod, so it cycles views " +
-            "the way it does without it. Open the config and turn it back on under Keybinds if you " +
-            "want the old behavior."),
+        1 to (
+            NotificationType.ERROR to
+                "The mod has been automatically disabled to prevent unwanted behavior. " +
+                "Open the config to re-enable it if you want to use it."
+            ),
+        2 to (
+            NotificationType.INFO to
+                "Camera animations now last exactly as long as configured, where they used to finish " +
+                "early depending on your framerate. Your animation time has been reset to the default, " +
+                "so open the config if you want to change it."
+            ),
+        3 to (
+            NotificationType.INFO to
+                "Minecraft's perspective key (F5) is no longer changed by the mod, so it cycles views " +
+                "the way it does without it. Open the config and turn it back on under Keybinds if you " +
+                "want the old behavior."
+            ),
     )
 
     private const val SCHEMA_VERSION_KEY = "SCHEMA_VERSION"
