@@ -1,4 +1,4 @@
-package org.polyfrost.behindyou.client.compat;
+package org.polyfrost.behindyou.client.compat
 
 //? if = 1.8.9 {
 /*enum class CameraType {
