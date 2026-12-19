@@ -4,7 +4,7 @@ package org.polyfrost.behindyou.client.compat
 /*import java.util.function.Supplier
 import kotlin.math.roundToInt
 import net.minecraft.client.Minecraft
-import net.minecraft.client.options.GameOptions
+import net.minecraft.client.Options
 
 interface OptionsCompat {
     fun fov(): Supplier<Int> {
@@ -20,17 +20,17 @@ interface OptionsCompat {
         val minecraft = Minecraft.getInstance()
         when (cameraType) {
             CameraType.FIRST_PERSON ->
-                minecraft.gameRenderer.updateShader(minecraft.getCamera())
+                minecraft.gameRenderer.updateShader(minecraft.getCameraEntity())
             CameraType.THIRD_PERSON_BACK ->
                 minecraft.gameRenderer.updateShader(null)
             else ->
                 {}
         }
-        minecraft.worldRenderer.onViewChanged()
+        minecraft.levelRenderer.onViewChanged()
     }
 
-    private fun self(): GameOptions {
-        return (this as Any) as GameOptions
+    private fun self(): Options {
+        return (this as Any) as Options
     }
 }
 *///?}

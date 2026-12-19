@@ -1,3 +1,0 @@
-classTweaker v1 named
-
-inject-interface net/minecraft/client/options/GameOptions org/polyfrost/behindyou/client/compat/OptionsCompat
