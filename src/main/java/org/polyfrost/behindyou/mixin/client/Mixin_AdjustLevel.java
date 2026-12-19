@@ -69,7 +69,7 @@ public class Mixin_AdjustLevel {
         }
     }
 
-    @ModifyArg(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/platform/GlStateManager;translatef(FFF)V", ordinal = 3), index = 2)
+    @ModifyArg(method = "transformCamera", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;translatef(FFF)V", ordinal = 3), index = 2)
     private float behindyouv3$glideIntoFirstPerson(float z) {
         return -BehindYouClient.getFirstPersonLevel(-z);
     }
