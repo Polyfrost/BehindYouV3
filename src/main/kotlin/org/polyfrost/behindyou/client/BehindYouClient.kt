@@ -75,7 +75,7 @@ object BehindYouClient {
     private fun refreshView(stillPending: Boolean = false) {
         viewRefreshPending = stillPending
         //? if = 1.8.9
-        //minecraft.worldRenderer.onViewChanged()
+        //minecraft.levelRenderer.onViewChanged()
     }
 
     fun initialize() {
