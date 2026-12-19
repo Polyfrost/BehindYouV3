@@ -3,8 +3,8 @@ mod.name = "BehindYouV3"
 mod.group = "org.polyfrost"
 mod.version = "3.5.5"
 
-deps.fabric_loader = "0.19.3"
-deps.oneconfig = "1.11.2"
+deps.fabric_loader = "0.19.5"
+deps.oneconfig = "1.12.1"
 deps.junit = "6.1.3"
 deps.errorprone = "2.51.0"
 
