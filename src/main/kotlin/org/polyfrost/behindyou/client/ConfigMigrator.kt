@@ -73,7 +73,7 @@ object ConfigMigrator {
                 BehindYouConstants.DISPLAY_NAME,
                 message,
                 type,
-                duration = 10_000f,
+                durationMillis = 10_000L,
                 onClick = Runnable { BehindYouConfig.openUI() },
             )
         }
