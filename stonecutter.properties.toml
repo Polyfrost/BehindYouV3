@@ -4,3 +4,4 @@ mod.version = "3.5.5"
 
 publish.modrinth = "sAFPANmp"
 publish.curseforge = "1147770"
+publish.github = "Polyfrost/BehindYouV3"
