@@ -24,8 +24,10 @@ object BehindYouClient {
     @get:JvmStatic var previousPerspective = CameraType.FIRST_PERSON
         private set
 
-    private lateinit var zAnimation: Animation
-    private lateinit var fovAnimation: Animation
+    // placeholders: resetAnimationsToVanilla fills these in before anything reads them. The config must not load
+    // here because ConfigMigrator has to run first.
+    private val zAnimation = Animation(0L, 0f, 0f)
+    private val fovAnimation = Animation(0L, 0f, 0f)
     private var managedPerspective: CameraType? = null
 
     private var viewRefreshPending = false
@@ -64,7 +66,6 @@ object BehindYouClient {
 
     @JvmStatic val isFinished: Boolean
         get() {
-            setupAnimations()
             val finished = zAnimation.isFinished || abs(zAnimation.update() - zAnimation.to) <= ARRIVAL_EPSILON
             if (finished && viewRefreshPending) {
                 refreshView(BehindYouConfig.Fov.enabled && !fovAnimation.isFinished && fovAnimation.value != fovAnimation.to)
@@ -117,7 +118,6 @@ object BehindYouClient {
     fun getLevel(zIn: Double): Double {
         if (!isManagingPerspective) return zIn
 
-        setupAnimations()
         lastLevel = zAnimation.update().coerceAtMost(zIn.toFloat())
         return lastLevel.toDouble()
     }
@@ -128,7 +128,6 @@ object BehindYouClient {
         if (isFirstPersonPending || minecraft.options.cameraType != CameraType.FIRST_PERSON) return zIn
         if (previousPerspective != CameraType.THIRD_PERSON_BACK) return zIn
 
-        setupAnimations()
         return max(zIn, min(zAnimation.update(), lastLevel))
     }
 
@@ -136,7 +135,6 @@ object BehindYouClient {
     fun getFov(fovIn: Float): Float {
         if (!BehindYouConfig.isEnabled || !BehindYouConfig.Fov.enabled || !isManagingPerspective) return fovIn
 
-        setupAnimations()
         if (activePerspective == CameraType.FIRST_PERSON &&
             fovAnimation.isFinished &&
             fovAnimation.to != fovIn
@@ -185,7 +183,9 @@ object BehindYouClient {
     }
 
     private fun resetAnimationsToVanilla(perspective: CameraType) {
-        setupAnimations()
+        val duration = BehindYouConfig.Animation.speed.seconds
+        zAnimation.durationNanos = duration
+        fovAnimation.durationNanos = duration
 
         zAnimation.to = if (perspective == CameraType.FIRST_PERSON) 0f else VANILLA_DISTANCE
         zAnimation.finishNow()
@@ -194,8 +194,6 @@ object BehindYouClient {
     }
 
     private fun setTargetLevel(z: Float, fov: Float, animate: Boolean) {
-        setupAnimations()
-
         if (animate) {
             zAnimation.retarget(z)
         } else {
@@ -213,32 +211,11 @@ object BehindYouClient {
         }
     }
 
-    private fun setupAnimations() {
-        if (::zAnimation.isInitialized && ::fovAnimation.isInitialized) return
-
-        val targets = thirdPersonTargets(minecraft.options.cameraType)
-
-        if (!::zAnimation.isInitialized) {
-            val distance = targets?.first ?: 0f
-            zAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, distance, distance)
-            zAnimation.finishNow()
-        }
-
-        if (!::fovAnimation.isInitialized) {
-            val targetFov = targets?.second ?: fov
-            fovAnimation = createAnimation(BehindYouConfig.Animation.speed.seconds, targetFov, targetFov)
-            fovAnimation.finishNow()
-        }
-    }
-
     private fun thirdPersonTargets(perspective: CameraType): Pair<Float, Float>? = when (perspective) {
         CameraType.THIRD_PERSON_FRONT -> BehindYouConfig.Distance.front to BehindYouConfig.Fov.front
         CameraType.THIRD_PERSON_BACK -> BehindYouConfig.Distance.back to BehindYouConfig.Fov.back
         else -> null
     }
-
-    private fun createAnimation(duration: Long, from: Float, to: Float): Animation =
-        Animation(duration, from, to)
 
     fun syncActivePerspective(
         perspective: CameraType = activePerspective,
@@ -248,7 +225,6 @@ object BehindYouClient {
         if (!isManagingPerspective || activePerspective != perspective) return
         val targets = thirdPersonTargets(perspective) ?: return
 
-        setupAnimations()
         zAnimation.to = distance ?: targets.first
         zAnimation.finishNow()
         fovAnimation.to = targetFov ?: targets.second
@@ -256,12 +232,9 @@ object BehindYouClient {
     }
 
     fun modifyAnimations(duration: Long) {
-        // animations that do not exist yet read the new duration from config in setupAnimations
-        if (!::zAnimation.isInitialized || !::fovAnimation.isInitialized) return
-
-        zAnimation = createAnimation(duration, zAnimation.value, zAnimation.to)
+        zAnimation.durationNanos = duration
         zAnimation.finishNow()
-        fovAnimation = createAnimation(duration, fovAnimation.value, fovAnimation.to)
+        fovAnimation.durationNanos = duration
         fovAnimation.finishNow()
     }
 }
