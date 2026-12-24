@@ -1,3 +1,6 @@
+## 3.5.5
+- Made the settings names and descriptions clearer
+
 ## 3.5.4
 - Added support for Minecraft 26.4
 - Updated to OneConfig 1.11.2
