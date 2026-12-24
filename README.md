@@ -25,5 +25,5 @@ BehindYou needs [OneConfig](https://modrinth.com/mod/oneconfig) and Fabric Langu
 
 ## Support
 
-- Report bugs and ask questions on the [Polyfrost Discord](https://polyfrost.org/discord).
+- Report bugs and ask questions on the [Polyfrost Discord](https://discord.gg/polyfrost).
 - Check [Polyfrost Status](https://status.polyfrost.org/) if a Polyfrost service is down.
