@@ -44,6 +44,12 @@ class ConfigMigratorTest {
         assertEquals(ConfigMigrator.CURRENT_SCHEMA_VERSION, notified(migrate(enabled = false, speed = "0.4")))
     }
 
+    @Test
+    fun `notices the player has not seen yet are kept`() {
+        assertEquals(0, notified(migrate(enabled = false, speed = "1.0", """, "SCHEMA_VERSION": 1, "NOTIFIED_SCHEMA_VERSION": 0""")))
+        assertEquals(1, notified(migrate(enabled = false, speed = "0.4", """, "SCHEMA_VERSION": 2, "NOTIFIED_SCHEMA_VERSION": 1""")))
+    }
+
     private companion object {
         const val SCHEMA_1 = """, "SCHEMA_VERSION": 1, "NOTIFIED_SCHEMA_VERSION": 1"""
     }
