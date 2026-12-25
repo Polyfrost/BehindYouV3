@@ -97,30 +97,34 @@ object ConfigMigrator {
             if (!parsed.isJsonObject) return
             val config = parsed.asJsonObject
 
-            val stored = storedVersion(config)
-            if (stored >= CURRENT_SCHEMA_VERSION) return
-
-            val original = config.deepCopy()
-
-            // version 0 to 1 forces the master switch off so carried over configs opt back in manually
-            if (stored < 1) config.addProperty(IS_ENABLED_KEY, false)
-
-            if (stored < 2) {
-                config.getAsJsonObject(ANIMATION_KEY)?.addProperty(ANIMATION_SPEED_KEY, DEFAULT_ANIMATION_SPEED)
-            }
-
-            val changedOptions = config != original
-
-            // pin notice progress so unseen notices survive but mark delivered when no option changed
-            if (!config.has(NOTIFIED_SCHEMA_VERSION_KEY)) {
-                val notified = if (changedOptions) stored else CURRENT_SCHEMA_VERSION
-                config.addProperty(NOTIFIED_SCHEMA_VERSION_KEY, notified)
-            }
-
-            config.addProperty(SCHEMA_VERSION_KEY, CURRENT_SCHEMA_VERSION)
-            write(file, config)
+            if (migrateConfig(config)) write(file, config)
         } catch (_: Throwable) {
         }
+    }
+
+    internal fun migrateConfig(config: JsonObject): Boolean {
+        val stored = version(config, SCHEMA_VERSION_KEY) ?: 0
+        if (stored >= CURRENT_SCHEMA_VERSION) return false
+
+        // version 0 to 1 forces the master switch off so carried over configs opt back in manually
+        val turnsOff = stored < 1 && config.get(IS_ENABLED_KEY)?.toString() != "false"
+        if (turnsOff) config.addProperty(IS_ENABLED_KEY, false)
+
+        // compared as text because older Gson versions compare numbers as doubles, where 0.4 is not 0.4f
+        val animation = config.getAsJsonObject(ANIMATION_KEY)
+        val resetsSpeed = stored < 2 && animation != null &&
+            animation.get(ANIMATION_SPEED_KEY)?.toString() != DEFAULT_ANIMATION_SPEED.toString()
+        if (resetsSpeed) animation.addProperty(ANIMATION_SPEED_KEY, DEFAULT_ANIMATION_SPEED)
+
+        // keep unseen notices, but skip those whose migration changed nothing here
+        var notified = version(config, NOTIFIED_SCHEMA_VERSION_KEY)
+            ?: if (turnsOff || resetsSpeed) stored else CURRENT_SCHEMA_VERSION
+        if (stored < 1 && notified < 1 && !turnsOff) notified = 1
+        if (stored < 2 && notified == 1 && !resetsSpeed) notified = 2
+        config.addProperty(NOTIFIED_SCHEMA_VERSION_KEY, notified)
+
+        config.addProperty(SCHEMA_VERSION_KEY, CURRENT_SCHEMA_VERSION)
+        return true
     }
 
     private fun write(file: Path, config: JsonObject) {
@@ -132,9 +136,9 @@ object ConfigMigrator {
         }
     }
 
-    private fun storedVersion(config: JsonObject): Int = try {
-        config.get(SCHEMA_VERSION_KEY)?.asInt ?: 0
+    private fun version(config: JsonObject, key: String): Int? = try {
+        config.get(key)?.asInt
     } catch (_: Throwable) {
-        0
+        null
     }
 }
