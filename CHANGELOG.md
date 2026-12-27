@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated to OneConfig 1.12.1
 - Raised the minimum Fabric Loader version to 0.19.5
 
+### Fixed
+
+- Updating from an old version no longer says that the mod was turned off or the animation time was reset when they weren't
+
 ## [3.5.5] - 2026-12-24
 
 ### Changed
