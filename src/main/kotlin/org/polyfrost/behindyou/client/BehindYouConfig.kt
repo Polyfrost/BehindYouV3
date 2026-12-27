@@ -27,12 +27,12 @@ object BehindYouConfig : Config(
     @Include
     var NOTIFIED_SCHEMA_VERSION = ConfigMigrator.CURRENT_SCHEMA_VERSION
 
-    @Switch(title = "Enabled", description = "Turns the mod on or off.")
+    @Switch(title = "behindyouv3.config.enabled", description = "behindyouv3.config.enabled.description")
     var isEnabled = false
 
-    @Accordion(title = "Keybinds", subcategory = "Keybind Settings", index = 0)
+    @Accordion(title = "behindyouv3.config.keybinds", subcategory = "behindyouv3.config.subcategory.keybind_settings", index = 0)
     object Keybinds {
-        @Keybind(title = "Back View Keybind")
+        @Keybind(title = "behindyouv3.config.keybinds.back_keybind")
         var backKeybind = KeybindHelper.builder().action { isDown ->
             if (!isEnabled || backKeybindHandleMode == KeybindHandleMode.Toggle && !isDown) return@action false
 
@@ -45,10 +45,10 @@ object BehindYouConfig : Config(
             true
         }.build()
 
-        @RadioButton(title = "Back View Key Mode", description = "Hold: back view only while the key is held. Toggle: press once to switch.")
+        @RadioButton(title = "behindyouv3.config.keybinds.back_keybind_mode", description = "behindyouv3.config.keybinds.back_keybind_mode.description", options = ["behindyouv3.config.keybind_mode.option.hold", "behindyouv3.config.keybind_mode.option.toggle"])
         var backKeybindHandleMode = KeybindHandleMode.Hold
 
-        @Keybind(title = "Front View Keybind")
+        @Keybind(title = "behindyouv3.config.keybinds.front_keybind")
         var frontKeybind = KeybindHelper.builder().action { isDown ->
             if (!isEnabled || frontKeybindHandleMode == KeybindHandleMode.Toggle && !isDown) return@action false
 
@@ -61,46 +61,46 @@ object BehindYouConfig : Config(
             true
         }.build()
 
-        @RadioButton(title = "Front View Key Mode", description = "Hold: front view only while the key is held. Toggle: press once to switch.")
+        @RadioButton(title = "behindyouv3.config.keybinds.front_keybind_mode", description = "behindyouv3.config.keybinds.front_keybind_mode.description", options = ["behindyouv3.config.keybind_mode.option.hold", "behindyouv3.config.keybind_mode.option.toggle"])
         var frontKeybindHandleMode = KeybindHandleMode.Hold
 
-        @Switch(title = "Also Use F5 Key", description = "Uses this mod's camera animation, FOV and distance when you press F5.")
+        @Switch(title = "behindyouv3.config.keybinds.enable_f5", description = "behindyouv3.config.keybinds.enable_f5.description")
         var enableF5 = false
     }
 
-    @Accordion(title = "Animation Settings", description = "Animate the camera between perspectives", subcategory = "Camera Settings", index = 1)
+    @Accordion(title = "behindyouv3.config.animation", description = "behindyouv3.config.animation.description", subcategory = "behindyouv3.config.subcategory.camera_settings", index = 1)
     object Animation {
         @Include
         var enabled = true
 
-        @Slider(title = "Animation Time (seconds)", min = 0.1f, max = 2f, step = 0.1f)
+        @Slider(title = "behindyouv3.config.animation.speed", min = 0.1f, max = 2f, step = 0.1f)
         var speed = 0.4f
 
-        @Dropdown(title = "Back View Animation", options = ["Never", "When Entering Back View", "When Returning to First Person", "Always"])
+        @Dropdown(title = "behindyouv3.config.animation.back", options = ["behindyouv3.config.animation.option.never", "behindyouv3.config.animation.option.entering_back_view", "behindyouv3.config.animation.option.returning_to_first_person", "behindyouv3.config.animation.option.always"])
         var back = AnimationMode.Both
 
-        @Dropdown(title = "Front View Animation", options = ["Never", "When Entering Front View", "When Returning to First Person", "Always"])
+        @Dropdown(title = "behindyouv3.config.animation.front", options = ["behindyouv3.config.animation.option.never", "behindyouv3.config.animation.option.entering_front_view", "behindyouv3.config.animation.option.returning_to_first_person", "behindyouv3.config.animation.option.always"])
         var front = AnimationMode.Both
     }
 
-    @Accordion(title = "FOV Settings", description = "Modify your field of view", subcategory = "Camera Settings", index = 2)
+    @Accordion(title = "behindyouv3.config.fov", description = "behindyouv3.config.fov.description", subcategory = "behindyouv3.config.subcategory.camera_settings", index = 2)
     object Fov {
         @Include
         var enabled = true
 
-        @Slider(title = "Back View FOV", min = 30F, max = 110F)
+        @Slider(title = "behindyouv3.config.fov.back", min = 30F, max = 110F)
         var back = 90f
 
-        @Slider(title = "Front View FOV", min = 30F, max = 110F)
+        @Slider(title = "behindyouv3.config.fov.front", min = 30F, max = 110F)
         var front = 90f
     }
 
-    @Accordion(title = "Distance Settings", description = "Modify your camera distance", subcategory = "Camera Settings", index = 3)
+    @Accordion(title = "behindyouv3.config.distance", description = "behindyouv3.config.distance.description", subcategory = "behindyouv3.config.subcategory.camera_settings", index = 3)
     object Distance {
-        @Slider(title = "Back View Distance (blocks)", min = 1f, max = 4f, step = 0.1f)
+        @Slider(title = "behindyouv3.config.distance.back", min = 1f, max = 4f, step = 0.1f)
         var back = 4f
 
-        @Slider(title = "Front View Distance (blocks)", min = 1f, max = 4f, step = 0.1f)
+        @Slider(title = "behindyouv3.config.distance.front", min = 1f, max = 4f, step = 0.1f)
         var front = 4f
     }
 
